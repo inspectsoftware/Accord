@@ -5,7 +5,7 @@
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
-    "allow-player-token",
-    "allow-player-report"
+    "allow-player-report",
+    "allow-player-apple-boot"
   ]
 }

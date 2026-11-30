@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 pub fn connect(http: reqwest::Client) -> Result<Option<Arc<Spotify>>, AuthError> {
     let Some(client_id) = auth::client_id() else { return Ok(None) };
-    let tokens = TokenManager::new(client_id, auth::TOKEN_URL.into(), http.clone(), Box::new(Keychain::new()?));
+    let tokens = TokenManager::new(client_id, auth::TOKEN_URL.into(), http.clone(), Box::new(Keychain::new(auth::KEYCHAIN_ACCOUNT)?));
     Ok(Some(Arc::new(Spotify::new(tokens, http))))
 }
 

@@ -598,3 +598,49 @@ code {
     grid-row: 3;
   }
 }
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--silver-dim);
+}
+
+.field input,
+.field textarea {
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--ground);
+  color: var(--silver);
+  font: 13px var(--font-mono);
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.panel p {
+  margin: 0 0 8px;
+}
+
+.panel a {
+  color: var(--silver);
+}
+
+.panel a:hover {
+  color: var(--signal);
+}

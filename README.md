@@ -56,6 +56,14 @@ The installer is per-user (no admin prompt), adds Start menu and optional deskto
 3. Under User Management, add your Spotify account email (up to 5 users in total).
 4. Run `setx ACCORD_SPOTIFY_CLIENT_ID <client id>`, open a new terminal and rebuild.
 
-## Apple Music setup (later)
+## Apple Music setup
 
-Needs a paid Apple Developer Program membership: create a Media ID with MusicKit and a Media Services key, and keep the `.p8` outside the repository, for example in `%APPDATA%\app.accord.desktop\keys\`.
+Apple only lets apps use Apple Music with a MusicKit key, which needs a paid [Apple Developer Program](https://developer.apple.com/programs/enroll/) membership (USD 99/year). Your own Apple Music subscription is what lets you play full songs once Accord is connected.
+
+1. Enroll as an Individual and note your Team ID (Account → Membership).
+2. Certificates, Identifiers & Profiles → Identifiers → + → Media IDs: description `Accord`, enable MusicKit.
+3. Keys → +: enable Media Services, link it to that Media ID, download the `.p8` (only once) and note the Key ID.
+4. In Accord: Settings → Apple Music, enter the Team ID and Key ID and paste the contents of the `.p8`. Accord keeps it in Windows Credential Manager and signs its own developer tokens from it.
+5. Click Connect Apple Music and sign in with the Apple Account that has your subscription. Accord then syncs your library; double-click a song, or press its Apple tag, to play it.
+
+Never commit the `.p8`. Known Apple issue: MusicKit sign-in in Chrome and Edge on Windows can fail with `AUTHORIZATION_ERROR` after Allow (Apple feedback FB25267497); if it happens, Accord shows the error in Settings.

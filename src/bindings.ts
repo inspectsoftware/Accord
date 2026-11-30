@@ -16,17 +16,28 @@ export const commands = {
 	setFreeMode: (enabled: boolean | null, options?: InvokeOptions) => __TAURI_INVOKE<AccountStatus_Serialize>("set_free_mode", { enabled }, options),
 	openInSpotify: (trackId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_in_spotify", { trackId }, options),
 	openSpotifyApp: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_spotify_app", undefined, options),
-	desktopNowPlaying: (options?: InvokeOptions) => __TAURI_INVOKE<DesktopTrack | null>("desktop_now_playing", undefined, options),
+	desktopNowPlaying: (options?: InvokeOptions) => __TAURI_INVOKE<PlayingTrack | null>("desktop_now_playing", undefined, options),
 	desktopMediaControl: (action: MediaAction, options?: InvokeOptions) => __TAURI_INVOKE<null>("desktop_media_control", { action }, options),
+	appleStatus: (options?: InvokeOptions) => __TAURI_INVOKE<AppleStatus_Serialize>("apple_status", undefined, options),
+	appleSaveKey: (teamId: string, keyId: string, privateKey: string, options?: InvokeOptions) => __TAURI_INVOKE<AppleStatus_Serialize>("apple_save_key", { teamId, keyId, privateKey }, options),
+	appleDisconnect: (options?: InvokeOptions) => __TAURI_INVOKE<AppleStatus_Serialize>("apple_disconnect", undefined, options),
+	appleForgetKey: (options?: InvokeOptions) => __TAURI_INVOKE<AppleStatus_Serialize>("apple_forget_key", undefined, options),
+	appleConnect: (options?: InvokeOptions) => __TAURI_INVOKE<null>("apple_connect", undefined, options),
+	appleSyncNow: (options?: InvokeOptions) => __TAURI_INVOKE<null>("apple_sync_now", undefined, options),
+	applePlay: (trackIds: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("apple_play", { trackIds }, options),
+	appleControl: (action: MediaAction, options?: InvokeOptions) => __TAURI_INVOKE<null>("apple_control", { action }, options),
+	playerAppleBoot: (options?: InvokeOptions) => __TAURI_INVOKE<AppleBoot_Serialize>("player_apple_boot", undefined, options),
 	devProbe: (options?: InvokeOptions) => __TAURI_INVOKE<ProbeRow[]>("dev_probe", undefined, options),
-	playerToken: (options?: InvokeOptions) => __TAURI_INVOKE<string>("player_token", undefined, options),
-	playerReport: (report: PlayerReport, options?: InvokeOptions) => __TAURI_INVOKE<void>("player_report", { report }, options),
+	playerReport: (report: PlayerReport_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("player_report", { report }, options),
 };
 
 /** Events */
 export const events = {
 	accountChanged: makeEvent<AccountChanged, AccountChanged>("account-changed"),
+	appleNowPlaying: makeEvent<AppleNowPlaying_Serialize, AppleNowPlaying_Deserialize>("apple-now-playing"),
 	desktopNowPlaying: makeEvent<DesktopNowPlaying_Serialize, DesktopNowPlaying_Deserialize>("desktop-now-playing"),
+	libraryChanged: makeEvent<LibraryChanged, LibraryChanged>("library-changed"),
+	playerCmd: makeEvent<PlayerCmd, PlayerCmd>("player-cmd"),
 };
 
 /* Types */
@@ -56,13 +67,97 @@ export type AccountStatus_Serialize = {
 	api_problem: string | null,
 };
 
+export type AppleBoot = AppleBoot_Serialize | AppleBoot_Deserialize;
+
+export type AppleBoot_Deserialize = {
+	developer_token?: string | null,
+	sign_in_requested: boolean,
+	connected: boolean,
+};
+
+export type AppleBoot_Serialize = {
+	developer_token: string | null,
+	sign_in_requested: boolean,
+	connected: boolean,
+};
+
+export type AppleNowPlaying = AppleNowPlaying_Serialize | AppleNowPlaying_Deserialize;
+
+export type AppleNowPlaying_Deserialize = PlayingTrack | null;
+
+export type AppleNowPlaying_Serialize = PlayingTrack | null;
+
+export type AppleStatus = AppleStatus_Serialize | AppleStatus_Deserialize;
+
+export type AppleStatus_Deserialize = {
+	key_saved: boolean,
+	team_id?: string | null,
+	key_id?: string | null,
+	connected: boolean,
+	syncing: boolean,
+	track_count: number,
+	last_sync?: number | null,
+	problem?: string | null,
+};
+
+export type AppleStatus_Serialize = {
+	key_saved: boolean,
+	team_id: string | null,
+	key_id: string | null,
+	connected: boolean,
+	syncing: boolean,
+	track_count: number,
+	last_sync: number | null,
+	problem: string | null,
+};
+
 export type DesktopNowPlaying = DesktopNowPlaying_Serialize | DesktopNowPlaying_Deserialize;
 
-export type DesktopNowPlaying_Deserialize = DesktopTrack | null;
+export type DesktopNowPlaying_Deserialize = PlayingTrack | null;
 
-export type DesktopNowPlaying_Serialize = DesktopTrack | null;
+export type DesktopNowPlaying_Serialize = PlayingTrack | null;
 
-export type DesktopTrack = {
+export type LibraryChanged = null;
+
+export type MediaAction = "TogglePlayPause" | "Next" | "Previous";
+
+export type PlayerCmd = "AppleSignIn" | "AppleSignOut" | { AppleQueue: {
+	ids: string[],
+} } | "AppleToggle" | "AppleNext" | "ApplePrevious";
+
+export type PlayerReport = PlayerReport_Serialize | PlayerReport_Deserialize;
+
+export type PlayerReport_Deserialize = ({ Booted: {
+	secure_context: boolean,
+	widevine: boolean,
+	playready: boolean,
+	musickit_drm: boolean,
+} }) & { AppleAuthorized?: never; AppleError?: never; AppleReady?: never; AppleState?: never } | ({ AppleReady: {
+	authorized: boolean,
+} }) & { AppleAuthorized?: never; AppleError?: never; AppleState?: never; Booted?: never } | ({ AppleAuthorized: {
+	music_user_token: string,
+} }) & { AppleError?: never; AppleReady?: never; AppleState?: never; Booted?: never } | "AppleSignInClosed" | ({ AppleState: {
+	track?: PlayingTrack | null,
+} }) & { AppleAuthorized?: never; AppleError?: never; AppleReady?: never; Booted?: never } | ({ AppleError: {
+	message: string,
+} }) & { AppleAuthorized?: never; AppleReady?: never; AppleState?: never; Booted?: never };
+
+export type PlayerReport_Serialize = ({ Booted: {
+	secure_context: boolean,
+	widevine: boolean,
+	playready: boolean,
+	musickit_drm: boolean,
+} }) & { AppleAuthorized?: never; AppleError?: never; AppleReady?: never; AppleState?: never } | ({ AppleReady: {
+	authorized: boolean,
+} }) & { AppleAuthorized?: never; AppleError?: never; AppleState?: never; Booted?: never } | ({ AppleAuthorized: {
+	music_user_token: string,
+} }) & { AppleError?: never; AppleReady?: never; AppleState?: never; Booted?: never } | "AppleSignInClosed" | ({ AppleState: {
+	track: PlayingTrack | null,
+} }) & { AppleAuthorized?: never; AppleError?: never; AppleReady?: never; Booted?: never } | ({ AppleError: {
+	message: string,
+} }) & { AppleAuthorized?: never; AppleReady?: never; AppleState?: never; Booted?: never };
+
+export type PlayingTrack = {
 	title: string,
 	artist: string,
 	album: string,
@@ -74,15 +169,6 @@ export type DesktopTrack = {
 	can_next: boolean,
 	can_play_pause: boolean,
 };
-
-export type MediaAction = "TogglePlayPause" | "Next" | "Previous";
-
-export type PlayerReport = { Booted: {
-	secure_context: boolean,
-	widevine: boolean,
-	playready: boolean,
-	musickit_drm: boolean,
-} };
 
 export type ProbeRow = {
 	call: string,

@@ -1,6 +1,7 @@
 import { createSignal, Show } from "solid-js";
 import { commands } from "../bindings";
 import { account, refreshAccount, setAccount } from "../store";
+import { AppleMusicSettings } from "./AppleMusicSettings";
 
 const PRODUCT_LABEL: Record<string, string> = { premium: "Premium", free: "Free", open: "Free" };
 
@@ -90,6 +91,7 @@ export function Settings() {
           </p>
         </Show>
       </section>
+      <AppleMusicSettings />
       <section class="panel" aria-labelledby="free-heading">
         <h2 id="free-heading">Spotify Free</h2>
         <p class="muted">

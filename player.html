@@ -1,10 +1,79 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
+    <meta charset="utf-8" />
     <title>Accord Player</title>
+    <style>
+      body {
+        margin: 0;
+        background: #0b1613;
+        color: #e3e8e6;
+        font: 14px/1.5 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+      }
+      #sign-in {
+        box-sizing: border-box;
+        min-height: 100vh;
+        padding: 32px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      #sign-in[hidden] {
+        display: none;
+      }
+      h1 {
+        margin: 0;
+        font-size: 22px;
+      }
+      p {
+        margin: 0;
+        color: #aab4b0;
+      }
+      .actions {
+        display: flex;
+        gap: 10px;
+        margin-top: auto;
+      }
+      button {
+        min-height: 40px;
+        padding: 0 16px;
+        border-radius: 8px;
+        border: 1px solid #2e433c;
+        background: #172823;
+        color: #e3e8e6;
+        font: inherit;
+        cursor: pointer;
+      }
+      button.primary {
+        background: #eedc3a;
+        border-color: #eedc3a;
+        color: #0b1613;
+        font-weight: 600;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+      button:focus-visible {
+        outline: 2px solid #eedc3a;
+        outline-offset: 2px;
+      }
+      #status {
+        color: #eedc3a;
+        min-height: 1.5em;
+      }
+    </style>
   </head>
   <body>
+    <main id="sign-in" hidden>
+      <h1>Connect Apple Music</h1>
+      <p>Sign in with the Apple Account that has your Apple Music subscription. Apple opens its own sign-in window; Accord never sees your password.</p>
+      <p id="status" role="status"></p>
+      <div class="actions">
+        <button type="button" class="primary" id="sign-in-button">Sign in with Apple Music</button>
+        <button type="button" id="cancel-button">Cancel</button>
+      </div>
+    </main>
     <script type="module" src="/src/player/player.ts"></script>
   </body>
 </html>

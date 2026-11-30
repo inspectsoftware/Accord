@@ -14,12 +14,13 @@
     "security": {
       "csp": {
         "default-src": "'self'",
-        "script-src": "'self' https://sdk.scdn.co",
+        "script-src": "'self' https://sdk.scdn.co https://js-cdn.music.apple.com",
         "frame-src": "https://sdk.scdn.co",
-        "img-src": "'self' data: https://cover.localhost",
+        "img-src": "'self' data: https://cover.localhost https://*.mzstatic.com",
         "style-src": "'self' 'unsafe-inline'",
-        "media-src": "'self' blob:",
-        "connect-src": "'self' ipc: http://ipc.localhost https://ipc.localhost"
+        "media-src": "'self' blob: https://*.apple.com",
+        "worker-src": "'self' blob:",
+        "connect-src": "'self' ipc: http://ipc.localhost https://ipc.localhost https://*.apple.com https://*.mzstatic.com"
       },
       "dangerousDisableAssetCspModification": ["style-src"]
     }

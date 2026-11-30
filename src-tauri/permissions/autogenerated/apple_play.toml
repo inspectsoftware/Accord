@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-apple-play"
+description = "Enables the apple_play command without any pre-configured scope."
+commands.allow = ["apple_play"]
+
+[[permission]]
+identifier = "deny-apple-play"
+description = "Denies the apple_play command without any pre-configured scope."
+commands.deny = ["apple_play"]

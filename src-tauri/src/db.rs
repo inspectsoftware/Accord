@@ -108,9 +108,10 @@ pub fn upsert_track(tx: &Transaction, service: &str, t: &NewTrack) -> rusqlite::
         Some(id) => {
             tx.prepare_cached(
                 "UPDATE tracks SET title = ?1, artist_display = ?2, album_id = ?3, disc_no = ?4,
-                   track_no = ?5, duration_ms = ?6, isrc = ?7
+                   track_no = ?5, duration_ms = ?6, isrc = COALESCE(?7, isrc)
                  WHERE id = ?8 AND (title IS NOT ?1 OR artist_display IS NOT ?2 OR album_id IS NOT ?3
-                   OR disc_no IS NOT ?4 OR track_no IS NOT ?5 OR duration_ms IS NOT ?6 OR isrc IS NOT ?7)",
+                   OR disc_no IS NOT ?4 OR track_no IS NOT ?5 OR duration_ms IS NOT ?6
+                   OR (?7 IS NOT NULL AND isrc IS NOT ?7))",
             )?
             .execute(params![t.title, t.artist_display, album_id, t.disc_no, t.track_no, t.duration_ms, t.isrc, id])?;
             Ok(id)

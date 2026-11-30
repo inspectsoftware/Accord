@@ -1,5 +1,12 @@
 import { createMemo, createSignal } from "solid-js";
-import { commands, events, type AccountStatus_Serialize as AccountStatus, type DesktopTrack, type Snapshot } from "./bindings";
+import {
+  commands,
+  events,
+  type AccountStatus_Serialize as AccountStatus,
+  type AppleStatus_Serialize as AppleStatus,
+  type PlayingTrack,
+  type Snapshot,
+} from "./bindings";
 
 const EMPTY: Snapshot = { ids: [], titles: [], artists: [], albums: [], durations: [], liked: [], services: [] };
 
@@ -9,7 +16,9 @@ export const SERVICE_APPLE_MUSIC = 2;
 export const [snapshot, setSnapshot] = createSignal<Snapshot>(EMPTY);
 export const [likedIds, setLikedIds] = createSignal<number[]>([]);
 export const [account, setAccount] = createSignal<AccountStatus>();
-export const [nowPlaying, setNowPlaying] = createSignal<DesktopTrack | null>(null);
+export const [nowPlaying, setNowPlaying] = createSignal<PlayingTrack | null>(null);
+export const [apple, setApple] = createSignal<AppleStatus>();
+export const [appleNowPlaying, setAppleNowPlaying] = createSignal<PlayingTrack | null>(null);
 
 export function indexById(ids: number[]) {
   const index = new Map<number, number>();
@@ -50,8 +59,19 @@ export async function refreshAccount() {
   setAccount(await commands.accountStatus());
 }
 
+export async function refreshApple() {
+  setApple(await commands.appleStatus());
+}
+
 export async function watchAccount() {
-  await events.accountChanged.listen(() => refreshAccount());
+  await events.accountChanged.listen(() => {
+    refreshAccount().catch((e) => console.error("account status failed", e));
+    refreshApple().catch((e) => console.error("Apple Music status failed", e));
+  });
+  await events.libraryChanged.listen(() => {
+    loadLibrary().catch((e) => console.error("library load failed", e));
+  });
+  await events.appleNowPlaying.listen((e) => setAppleNowPlaying(e.payload));
 }
 
 export async function watchDesktopMedia() {
@@ -59,10 +79,21 @@ export async function watchDesktopMedia() {
   setNowPlaying(await commands.desktopNowPlaying());
 }
 
-export function livePosition(track: DesktopTrack, nowMs: number) {
+export function livePosition(track: PlayingTrack, nowMs: number) {
   const updatedAt = track.updated_at_ms ?? 0;
   if (!track.playing || updatedAt <= 0) return track.position_ms;
   return Math.min(track.duration_ms, track.position_ms + Math.max(0, nowMs - updatedAt));
+}
+
+export function doubleClickAction(services: number, appleConnected: boolean, freeMode: boolean) {
+  if (appleConnected && services & SERVICE_APPLE_MUSIC) return "apple";
+  if (freeMode && services & SERVICE_SPOTIFY) return "spotify";
+  return null;
+}
+
+export function playbackSource(appleTrack: PlayingTrack | null, spotifyTrack: PlayingTrack | null, freeMode: boolean) {
+  if (appleTrack && (appleTrack.playing || !freeMode || !spotifyTrack?.playing)) return "apple";
+  return freeMode ? "spotify-app" : "idle";
 }
 
 export function latestOnly<T extends { seq: number }>() {

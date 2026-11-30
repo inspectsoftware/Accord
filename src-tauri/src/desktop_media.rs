@@ -10,7 +10,7 @@ use tauri_specta::Event;
 const POLL: Duration = Duration::from_millis(750);
 
 #[derive(Serialize, Deserialize, Type, Clone, Debug, PartialEq)]
-pub struct DesktopTrack {
+pub struct PlayingTrack {
     pub title: String,
     pub artist: String,
     pub album: String,
@@ -24,7 +24,7 @@ pub struct DesktopTrack {
 }
 
 #[derive(Serialize, Deserialize, Type, Clone, Debug, PartialEq, Event)]
-pub struct DesktopNowPlaying(pub Option<DesktopTrack>);
+pub struct DesktopNowPlaying(pub Option<PlayingTrack>);
 
 #[derive(Serialize, Deserialize, Type, Clone, Copy, Debug)]
 pub enum MediaAction {
@@ -36,7 +36,7 @@ pub enum MediaAction {
 pub struct DesktopMedia {
     actions: Sender<MediaAction>,
     active: Arc<AtomicBool>,
-    latest: Arc<std::sync::Mutex<Option<DesktopTrack>>>,
+    latest: Arc<std::sync::Mutex<Option<PlayingTrack>>>,
 }
 
 impl DesktopMedia {
@@ -78,7 +78,7 @@ impl DesktopMedia {
         let _ = self.actions.send(action);
     }
 
-    pub fn latest(&self) -> Option<DesktopTrack> {
+    pub fn latest(&self) -> Option<PlayingTrack> {
         self.latest.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 }
@@ -95,7 +95,7 @@ pub fn windows_time_to_unix_ms(universal_time: i64) -> f64 {
 
 #[cfg(windows)]
 mod platform {
-    use super::{DesktopTrack, MediaAction, is_spotify_app, windows_time_to_unix_ms};
+    use super::{PlayingTrack, MediaAction, is_spotify_app, windows_time_to_unix_ms};
     use windows::Media::Control::{
         GlobalSystemMediaTransportControlsSession as Session, GlobalSystemMediaTransportControlsSessionManager as Manager,
         GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
@@ -139,14 +139,14 @@ mod platform {
             }
         }
 
-        pub fn spotify_now_playing(&mut self) -> Option<DesktopTrack> {
+        pub fn spotify_now_playing(&mut self) -> Option<PlayingTrack> {
             let session = self.session()?;
             let props = session.TryGetMediaPropertiesAsync().and_then(|op| op.join()).ok()?;
             let info = session.GetPlaybackInfo().ok()?;
             let controls = info.Controls().ok()?;
             let timeline = session.GetTimelineProperties().ok()?;
             let ms = |ticks: i64| u32::try_from(ticks / 10_000).unwrap_or(u32::MAX);
-            Some(DesktopTrack {
+            Some(PlayingTrack {
                 title: props.Title().map(|t| t.to_string()).unwrap_or_default(),
                 artist: props.Artist().map(|t| t.to_string()).unwrap_or_default(),
                 album: props.AlbumTitle().map(|t| t.to_string()).unwrap_or_default(),
@@ -164,7 +164,7 @@ mod platform {
 
 #[cfg(not(windows))]
 mod platform {
-    use super::{DesktopTrack, MediaAction};
+    use super::{PlayingTrack, MediaAction};
 
     pub struct Source;
 
@@ -175,7 +175,7 @@ mod platform {
 
         pub fn act(&mut self, _: MediaAction) {}
 
-        pub fn spotify_now_playing(&mut self) -> Option<DesktopTrack> {
+        pub fn spotify_now_playing(&mut self) -> Option<PlayingTrack> {
             None
         }
     }

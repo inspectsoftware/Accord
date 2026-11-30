@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   SERVICE_APPLE_MUSIC,
   SERVICE_SPOTIFY,
+  doubleClickAction,
   filterByService,
   formatDuration,
   indexById,
   latestOnly,
   livePosition,
+  playbackSource,
   serviceTags,
   toRows,
 } from "./store";
@@ -44,6 +46,28 @@ describe("store", () => {
     expect(livePosition(track, 999_000)).toBe(60_000);
     expect(livePosition({ ...track, playing: false }, 4_000)).toBe(10_000);
     expect(livePosition({ ...track, updated_at_ms: 0 }, 4_000)).toBe(10_000);
+  });
+
+  it("prefers Apple playback, then the Spotify app in Free mode", () => {
+    const track = {
+      title: "t", artist: "a", album: "b", playing: true, position_ms: 0, duration_ms: 1,
+      updated_at_ms: 1, can_previous: true, can_next: true, can_play_pause: true,
+    };
+    const paused = { ...track, playing: false };
+    expect(playbackSource(track, null, true)).toBe("apple");
+    expect(playbackSource(paused, track, true)).toBe("spotify-app");
+    expect(playbackSource(paused, null, true)).toBe("apple");
+    expect(playbackSource(paused, track, false)).toBe("apple");
+    expect(playbackSource(null, track, true)).toBe("spotify-app");
+    expect(playbackSource(null, null, false)).toBe("idle");
+  });
+
+  it("double-click plays through Apple first, then hands off to Spotify in Free mode", () => {
+    const both = SERVICE_SPOTIFY | SERVICE_APPLE_MUSIC;
+    expect(doubleClickAction(both, true, true)).toBe("apple");
+    expect(doubleClickAction(both, false, true)).toBe("spotify");
+    expect(doubleClickAction(SERVICE_SPOTIFY, true, false)).toBe(null);
+    expect(doubleClickAction(SERVICE_APPLE_MUSIC, false, true)).toBe(null);
   });
 
   it("formats durations", () => {

@@ -1,3 +1,4 @@
+pub mod apple;
 pub mod commands;
 pub mod db;
 pub mod desktop_media;
@@ -16,7 +17,13 @@ pub static START: OnceLock<Instant> = OnceLock::new();
 
 fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
-        .events(tauri_specta::collect_events![desktop_media::DesktopNowPlaying, commands::AccountChanged])
+        .events(tauri_specta::collect_events![
+            desktop_media::DesktopNowPlaying,
+            commands::AccountChanged,
+            apple::commands::PlayerCmd,
+            apple::commands::AppleNowPlaying,
+            apple::commands::LibraryChanged
+        ])
         .commands(tauri_specta::collect_commands![
         commands::ui_ready,
         commands::library_snapshot,
@@ -30,8 +37,16 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         commands::open_spotify_app,
         commands::desktop_now_playing,
         commands::desktop_media_control,
+        apple::commands::apple_status,
+        apple::commands::apple_save_key,
+        apple::commands::apple_disconnect,
+        apple::commands::apple_forget_key,
+        apple::commands::apple_connect,
+        apple::commands::apple_sync_now,
+        apple::commands::apple_play,
+        apple::commands::apple_control,
+        apple::commands::player_apple_boot,
         commands::dev_probe,
-        commands::player_token,
         commands::player_report,
     ])
 }
@@ -66,15 +81,20 @@ pub fn run() {
             builder.mount_events(app);
             let db = db::Db::open(&db_path(app)?)?;
             app.manage(Arc::new(db));
-            app.manage(commands::SpotifyState(spotify::connect(spotify::http_client()?).map_err(|e| e.to_string())?));
+            let http = spotify::http_client()?;
+            app.manage(commands::SpotifyState(spotify::connect(http.clone()).map_err(|e| e.to_string())?));
+            app.manage(apple::commands::AppleState::new(apple::AppleMusic::connect(http).map_err(|e| e.to_string())?));
             app.manage(desktop_media::DesktopMedia::start(app.handle().clone(), false));
             windows::build_main(app.handle())?;
             Ok(())
         })
-        .on_window_event(|window, event| {
-            if window.label() == "main" && matches!(event, WindowEvent::Destroyed) {
-                window.app_handle().exit(0);
+        .on_window_event(|window, event| match (window.label(), event) {
+            ("main", WindowEvent::Destroyed) => window.app_handle().exit(0),
+            ("player", WindowEvent::CloseRequested { api, .. }) => {
+                api.prevent_close();
+                apple::commands::sign_in_closed(window.app_handle());
             }
+            _ => {}
         })
         .run(tauri::generate_context!())
         .expect("error while running Accord");

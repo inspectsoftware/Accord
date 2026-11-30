@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-apple-disconnect"
+description = "Enables the apple_disconnect command without any pre-configured scope."
+commands.allow = ["apple_disconnect"]
+
+[[permission]]
+identifier = "deny-apple-disconnect"
+description = "Denies the apple_disconnect command without any pre-configured scope."
+commands.deny = ["apple_disconnect"]

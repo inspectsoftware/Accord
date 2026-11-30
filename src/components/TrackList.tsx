@@ -1,11 +1,16 @@
 import { For, Index } from "solid-js";
 import { createVirtualizer } from "@tanstack/solid-virtual";
 import { commands } from "../bindings";
-import { account, formatDuration, serviceTags, snapshot } from "../store";
+import { account, apple, doubleClickAction, formatDuration, serviceTags, snapshot } from "../store";
 import { Icon } from "./Icon";
 
 function openInSpotify(trackId: number) {
   commands.openInSpotify(trackId).catch((e) => console.error("opening in Spotify failed", e));
+}
+
+function playWithApple(rows: number[], from: number) {
+  const ids = rows.slice(from, from + 400).map((row) => snapshot().ids[row]);
+  commands.applePlay(ids).catch((e) => console.error("Apple Music playback failed", e));
 }
 
 const ROW_HEIGHT = 44;
@@ -42,7 +47,11 @@ export function TrackList(props: { rows: number[]; label: string }) {
                   class="track track-columns"
                   role="row"
                   style={{ transform: `translateY(${item().start}px)` }}
-                  onDblClick={() => account()?.free_mode && openInSpotify(snapshot().ids[row()])}
+                  onDblClick={() => {
+                    const action = doubleClickAction(snapshot().services[row()] ?? 0, Boolean(apple()?.connected), Boolean(account()?.free_mode));
+                    if (action === "apple") playWithApple(props.rows, item().index);
+                    else if (action === "spotify") openInSpotify(snapshot().ids[row()]);
+                  }}
                 >
                   <span class="track-index" role="gridcell">
                     {item().index + 1}
@@ -68,6 +77,18 @@ export function TrackList(props: { rows: number[]; label: string }) {
                           >
                             Spotify
                             <Icon name="external" size={11} />
+                          </button>
+                        ) : apple()?.connected ? (
+                          <button
+                            type="button"
+                            class="tag tag-button"
+                            aria-label={`Play ${snapshot().titles[row()]} with Apple Music`}
+                            title="Play with Apple Music"
+                            onClick={() => playWithApple(props.rows, item().index)}
+                            onDblClick={(e) => e.stopPropagation()}
+                          >
+                            Apple
+                            <Icon name="play" size={10} />
                           </button>
                         ) : (
                           <span class="tag">{tag}</span>

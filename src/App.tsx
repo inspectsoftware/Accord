@@ -2,7 +2,7 @@ import { For, Show, type Component, type ParentProps } from "solid-js";
 import { A, HashRouter, Route, useLocation } from "@solidjs/router";
 import { Icon, Rings, type IconName } from "./components/Icon";
 import { PlayerBar } from "./components/PlayerBar";
-import { account } from "./store";
+import { account, apple } from "./store";
 import { Library } from "./views/Library";
 import { Search } from "./views/Search";
 import { Settings } from "./views/Settings";
@@ -63,10 +63,12 @@ function Layout(_: ParentProps) {
             Spotify
             <SpotifyState />
           </div>
-          <div class="source">
+          <div class="source" data-on={apple()?.connected || undefined}>
             <span class="source-dot" />
             Apple Music
-            <span class="source-state">coming later</span>
+            <Show when={apple()?.connected} fallback={<A href="/settings" class="source-state">Set up</A>}>
+              <span class="source-state">{apple()?.syncing ? "syncing" : "connected"}</span>
+            </Show>
           </div>
         </div>
       </nav>

@@ -1,6 +1,6 @@
-import { createSignal, onCleanup, Show } from "solid-js";
-import { commands, type DesktopTrack, type MediaAction } from "../bindings";
-import { account, formatDuration, livePosition, nowPlaying } from "../store";
+import { createSignal, Match, onCleanup, Show, Switch } from "solid-js";
+import { commands, type MediaAction, type PlayingTrack } from "../bindings";
+import { account, apple, appleNowPlaying, formatDuration, livePosition, nowPlaying, playbackSource } from "../store";
 import { Icon } from "./Icon";
 
 function Cover() {
@@ -15,15 +15,21 @@ function Cover() {
   );
 }
 
-function control(action: MediaAction) {
-  commands.desktopMediaControl(action).catch((e) => console.error("media control failed", e));
+function logFailure(what: string) {
+  return (e: unknown) => console.error(`${what} failed`, e);
 }
 
-function openSpotify() {
-  commands.openSpotifyApp().catch((e) => console.error("opening Spotify failed", e));
-}
+type RemoteProps = {
+  track: PlayingTrack | null;
+  where: string;
+  badge: string;
+  onAction: (action: MediaAction) => void;
+  emptyTitle: string;
+  emptyHint: string;
+  onEmptyPlay?: () => void;
+};
 
-function SpotifyAppPlayer(props: { track: DesktopTrack | null }) {
+function RemotePlayer(props: RemoteProps) {
   const [now, setNow] = createSignal(Date.now());
   const timer = setInterval(() => setNow(Date.now()), 500);
   onCleanup(() => clearInterval(timer));
@@ -38,15 +44,15 @@ function SpotifyAppPlayer(props: { track: DesktopTrack | null }) {
           when={props.track}
           fallback={
             <div class="track-main">
-              <span class="track-title">Spotify app isn't playing</span>
-              <span class="track-artist">Open Spotify and press play. Accord follows along here.</span>
+              <span class="track-title">{props.emptyTitle}</span>
+              <span class="track-artist">{props.emptyHint}</span>
             </div>
           }
         >
           {(t) => (
             <div class="track-main">
-              <span class="track-title ellipsis">{t().title || "Spotify"}</span>
-              <span class="track-artist ellipsis">{t().artist ? `${t().artist} · in the Spotify app` : "In the Spotify app"}</span>
+              <span class="track-title ellipsis">{t().title || props.badge}</span>
+              <span class="track-artist ellipsis">{t().artist ? `${t().artist} · ${props.where}` : props.where}</span>
             </div>
           )}
         </Show>
@@ -58,14 +64,14 @@ function SpotifyAppPlayer(props: { track: DesktopTrack | null }) {
             class="icon-button"
             aria-label="Previous"
             disabled={!props.track?.can_previous}
-            onClick={() => control("Previous")}
+            onClick={() => props.onAction("Previous")}
           >
             <Icon name="previous" size={20} />
           </button>
           <Show
             when={props.track}
             fallback={
-              <button type="button" class="play-button" aria-label="Open the Spotify app" onClick={openSpotify}>
+              <button type="button" class="play-button" aria-label={props.emptyTitle} disabled={!props.onEmptyPlay} onClick={() => props.onEmptyPlay?.()}>
                 <Icon name="external" size={20} />
               </button>
             }
@@ -76,13 +82,19 @@ function SpotifyAppPlayer(props: { track: DesktopTrack | null }) {
                 class="play-button"
                 aria-label={t().playing ? "Pause" : "Play"}
                 disabled={!t().can_play_pause}
-                onClick={() => control("TogglePlayPause")}
+                onClick={() => props.onAction("TogglePlayPause")}
               >
                 <Icon name={t().playing ? "pause" : "play"} size={20} />
               </button>
             )}
           </Show>
-          <button type="button" class="icon-button" aria-label="Next" disabled={!props.track?.can_next} onClick={() => control("Next")}>
+          <button
+            type="button"
+            class="icon-button"
+            aria-label="Next"
+            disabled={!props.track?.can_next}
+            onClick={() => props.onAction("Next")}
+          >
             <Icon name="next" size={20} />
           </button>
         </div>
@@ -95,7 +107,7 @@ function SpotifyAppPlayer(props: { track: DesktopTrack | null }) {
         </div>
       </div>
       <div class="player-side">
-        <span class="mode-badge">Free mode</span>
+        <span class="mode-badge">{props.badge}</span>
       </div>
     </>
   );
@@ -148,11 +160,33 @@ function IdlePlayer() {
 }
 
 export function PlayerBar() {
+  const appleTrack = () => (apple()?.connected ? appleNowPlaying() : null);
+  const source = () => playbackSource(appleTrack(), nowPlaying(), Boolean(account()?.free_mode));
   return (
     <footer class="player" aria-label="Player">
-      <Show when={account()?.free_mode} fallback={<IdlePlayer />}>
-        <SpotifyAppPlayer track={nowPlaying()} />
-      </Show>
+      <Switch fallback={<IdlePlayer />}>
+        <Match when={source() === "apple"}>
+          <RemotePlayer
+            track={appleTrack()}
+            where="Apple Music"
+            badge="Apple Music"
+            onAction={(a) => commands.appleControl(a).catch(logFailure("Apple Music control"))}
+            emptyTitle="Nothing playing"
+            emptyHint="Pick a song to start"
+          />
+        </Match>
+        <Match when={source() === "spotify-app"}>
+          <RemotePlayer
+            track={nowPlaying()}
+            where="in the Spotify app"
+            badge="Free mode"
+            onAction={(a) => commands.desktopMediaControl(a).catch(logFailure("media control"))}
+            emptyTitle="Spotify app isn't playing"
+            emptyHint="Open Spotify and press play. Accord follows along here."
+            onEmptyPlay={() => commands.openSpotifyApp().catch(logFailure("opening Spotify"))}
+          />
+        </Match>
+      </Switch>
     </footer>
   );
 }

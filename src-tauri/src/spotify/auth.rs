@@ -15,7 +15,7 @@ const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
 const REQUEST_READ_TIMEOUT: Duration = Duration::from_secs(3);
 const REFRESH_MARGIN: Duration = Duration::from_secs(300);
 const KEYCHAIN_SERVICE: &str = "Accord";
-const KEYCHAIN_ACCOUNT: &str = "spotify-refresh";
+pub const KEYCHAIN_ACCOUNT: &str = "spotify-refresh";
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum AuthError {
@@ -59,8 +59,8 @@ pub trait Secrets: Send + Sync {
 pub struct Keychain(keyring::Entry);
 
 impl Keychain {
-    pub fn new() -> Result<Self, AuthError> {
-        keyring::Entry::new(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT)
+    pub fn new(account: &str) -> Result<Self, AuthError> {
+        keyring::Entry::new(KEYCHAIN_SERVICE, account)
             .map(Self)
             .map_err(|e| AuthError::Keychain(e.to_string()))
     }

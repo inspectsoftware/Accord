@@ -17,6 +17,14 @@
     "allow-open-in-spotify",
     "allow-open-spotify-app",
     "allow-desktop-now-playing",
-    "allow-desktop-media-control"
+    "allow-desktop-media-control",
+    "allow-apple-status",
+    "allow-apple-save-key",
+    "allow-apple-disconnect",
+    "allow-apple-forget-key",
+    "allow-apple-connect",
+    "allow-apple-sync-now",
+    "allow-apple-play",
+    "allow-apple-control"
   ]
 }

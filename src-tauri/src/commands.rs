@@ -1,6 +1,7 @@
+use crate::apple::commands::AppleState;
 use crate::db::{self, Db, Snapshot};
-use crate::desktop_media::{DesktopMedia, DesktopTrack, MediaAction};
-use crate::spotify::{self, auth::AuthError, http::Spotify, model::Me, probe::ProbeRow};
+use crate::desktop_media::{DesktopMedia, PlayingTrack, MediaAction};
+use crate::spotify::{self, http::Spotify, model::Me, probe::ProbeRow};
 use crate::{START, open_uri, search, windows};
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -27,7 +28,7 @@ impl SpotifyState {
     }
 }
 
-async fn blocking<T: Send + 'static>(db: &Arc<Db>, f: impl FnOnce(&Db) -> rusqlite::Result<T> + Send + 'static) -> Res<T> {
+pub(crate) async fn blocking<T: Send + 'static>(db: &Arc<Db>, f: impl FnOnce(&Db) -> rusqlite::Result<T> + Send + 'static) -> Res<T> {
     let db = Arc::clone(db);
     tauri::async_runtime::spawn_blocking(move || f(&db))
         .await
@@ -35,14 +36,14 @@ async fn blocking<T: Send + 'static>(db: &Arc<Db>, f: impl FnOnce(&Db) -> rusqli
         .map_err(|e| e.to_string())
 }
 
-async fn read<T: Send + 'static>(
+pub(crate) async fn read<T: Send + 'static>(
     db: &Arc<Db>,
     f: impl FnOnce(&rusqlite::Connection) -> rusqlite::Result<T> + Send + 'static,
 ) -> Res<T> {
     blocking(db, move |db| db.read(f)).await
 }
 
-fn unix_now() -> u64 {
+pub(crate) fn unix_now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
@@ -58,14 +59,15 @@ fn manual_free_mode(value: Option<String>) -> Option<bool> {
     }
 }
 
-async fn is_free_mode(db: &Arc<Db>) -> Res<bool> {
+pub(crate) async fn is_free_mode(db: &Arc<Db>) -> Res<bool> {
     let (product, manual) = read(db, |c| Ok((db::kv_get(c, KEY_PRODUCT)?, db::kv_get(c, KEY_FREE_MODE)?))).await?;
     Ok(free_mode(product.as_deref(), manual_free_mode(manual)))
 }
 
-fn apply_mode(app: &AppHandle, free: bool) -> Res<()> {
+pub(crate) fn apply_mode(app: &AppHandle, free: bool) -> Res<()> {
     app.state::<DesktopMedia>().set_active(free);
-    if free {
+    let apple_needs_player = app.state::<AppleState>().has_key();
+    if free && !apple_needs_player {
         windows::close_player(app);
         Ok(())
     } else {
@@ -104,6 +106,11 @@ pub struct SearchResult {
 #[derive(Serialize, Deserialize, Type, Debug)]
 pub enum PlayerReport {
     Booted { secure_context: bool, widevine: bool, playready: bool, musickit_drm: bool },
+    AppleReady { authorized: bool },
+    AppleAuthorized { music_user_token: String },
+    AppleSignInClosed,
+    AppleState { track: Option<PlayingTrack> },
+    AppleError { message: String },
 }
 
 #[derive(Serialize, Type)]
@@ -125,6 +132,7 @@ pub async fn ui_ready(app: AppHandle, db: State<'_, Arc<Db>>, spotify: State<'_,
         log::info!("cold start to ui_ready: {} ms", start.elapsed().as_millis());
     }
     apply_mode(&app, is_free_mode(&db).await?)?;
+    crate::apple::commands::sync_if_stale(&app, &db).await;
     if let Some(client) = spotify.0.clone().filter(|c| c.tokens.has_login().unwrap_or(false)) {
         let (db, app) = (Arc::clone(&db), app.clone());
         tauri::async_runtime::spawn(async move {
@@ -239,7 +247,7 @@ pub async fn spotify_login(app: AppHandle, db: State<'_, Arc<Db>>, spotify: Stat
     })
     .await?;
     let free = is_free_mode(&db).await?;
-    if !free {
+    if !free && !app.state::<AppleState>().signing_in() {
         windows::reload_player(&app);
     }
     apply_mode(&app, free)?;
@@ -251,7 +259,9 @@ pub async fn spotify_login(app: AppHandle, db: State<'_, Arc<Db>>, spotify: Stat
 pub async fn spotify_logout(app: AppHandle, db: State<'_, Arc<Db>>, spotify: State<'_, SpotifyState>) -> Res<()> {
     spotify.get()?.tokens.logout().await.map_err(|e| e.to_string())?;
     blocking(&db, |db| db.write(|tx| db::kv_delete_prefix(tx, "spotify."))).await?;
-    windows::reload_player(&app);
+    if !app.state::<AppleState>().signing_in() {
+        windows::reload_player(&app);
+    }
     apply_mode(&app, is_free_mode(&db).await?)
 }
 
@@ -302,7 +312,7 @@ pub async fn open_spotify_app(app: AppHandle) -> Res<()> {
 
 #[tauri::command]
 #[specta::specta]
-pub async fn desktop_now_playing(media: State<'_, DesktopMedia>) -> Res<Option<DesktopTrack>> {
+pub async fn desktop_now_playing(media: State<'_, DesktopMedia>) -> Res<Option<PlayingTrack>> {
     Ok(media.latest())
 }
 
@@ -325,18 +335,23 @@ pub async fn dev_probe(spotify: State<'_, SpotifyState>) -> Res<Vec<ProbeRow>> {
 
 #[tauri::command]
 #[specta::specta]
-pub async fn player_token(spotify: State<'_, SpotifyState>) -> Res<String> {
-    let client = spotify.0.clone().ok_or_else(|| AuthError::NotLoggedIn.to_string())?;
-    client.tokens.access_token().await.map_err(|e| match e {
-        AuthError::NotLoggedIn | AuthError::LoggedOut => AuthError::NotLoggedIn.to_string(),
-        other => other.to_string(),
-    })
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn player_report(report: PlayerReport) {
-    log::info!("player: {report:?}");
+pub async fn player_report(app: AppHandle, db: State<'_, Arc<Db>>, report: PlayerReport) -> Res<()> {
+    match report {
+        PlayerReport::Booted { .. } => {
+            log::info!("player: {report:?}");
+            Ok(())
+        }
+        PlayerReport::AppleAuthorized { music_user_token } => {
+            crate::apple::commands::signed_in(&app, &db, &music_user_token).await
+        }
+        PlayerReport::AppleReady { authorized } => crate::apple::commands::musickit_ready(&app, &db, authorized).await,
+        PlayerReport::AppleSignInClosed => {
+            crate::apple::commands::sign_in_closed(&app);
+            Ok(())
+        }
+        PlayerReport::AppleState { track } => crate::apple::commands::forward_now_playing(&app, track),
+        PlayerReport::AppleError { message } => crate::apple::commands::report_problem(&app, &db, message).await,
+    }
 }
 
 #[cfg(test)]
