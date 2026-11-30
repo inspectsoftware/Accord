@@ -18,20 +18,22 @@ export function Search() {
   return (
     <>
       <header class="view-header">
-        <input
-          class="search-input"
-          type="search"
-          placeholder="Search your library"
-          aria-label="Search your library"
-          autofocus
-          value={query()}
-          onInput={(e) => onInput(e.currentTarget.value)}
-        />
+        <div class="view-title" style={{ flex: "1" }}>
+          <span class="eyebrow">Search</span>
+          <input
+            class="search-input"
+            type="search"
+            placeholder="Songs, artists or albums in your library"
+            aria-label="Search your library"
+            value={query()}
+            onInput={(e) => onInput(e.currentTarget.value)}
+          />
+        </div>
       </header>
       <Show when={query() && ids().length === 0}>
         <p class="empty">No matches in your library.</p>
       </Show>
-      <TrackList rows={rows()} />
+      <TrackList rows={rows()} label="Search results" />
     </>
   );
 }

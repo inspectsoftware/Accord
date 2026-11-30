@@ -1,26 +1,74 @@
-import { For, type ParentProps } from "solid-js";
+import { For, Show, type Component, type ParentProps } from "solid-js";
 import { A, HashRouter, Route, useLocation } from "@solidjs/router";
+import { Icon, Rings, type IconName } from "./components/Icon";
+import { PlayerBar } from "./components/PlayerBar";
+import { account } from "./store";
 import { Library } from "./views/Library";
 import { Search } from "./views/Search";
+import { Settings } from "./views/Settings";
 
-const VIEWS = [
-  { path: "/", label: "Library", view: Library },
-  { path: "/search", label: "Search", view: Search },
+const VIEWS: { path: string; label: string; icon: IconName; view: Component; inNav: boolean }[] = [
+  { path: "/", label: "Liked songs", icon: "heart", view: Library, inNav: true },
+  { path: "/search", label: "Search", icon: "search", view: Search, inNav: false },
+  { path: "/settings", label: "Settings", icon: "gear", view: Settings, inNav: true },
 ];
+
+function SpotifyState() {
+  return (
+    <Show when={account()} fallback={<span class="source-state">…</span>}>
+      {(a) => (
+        <Show
+          when={a().configured && a().logged_in}
+          fallback={
+            <A href="/settings" class="source-state">
+              {a().configured ? "Log in" : "Set up"}
+            </A>
+          }
+        >
+          <span class="source-state">connected</span>
+        </Show>
+      )}
+    </Show>
+  );
+}
 
 function Layout(_: ParentProps) {
   const location = useLocation();
+  const spotifyOn = () => Boolean(account()?.logged_in);
   return (
     <div class="app">
-      <nav class="sidebar" aria-label="Views">
-        <div class="brand">Accord</div>
-        <For each={VIEWS}>
-          {(v) => (
-            <A href={v.path} end>
-              {v.label}
-            </A>
-          )}
-        </For>
+      <nav class="sidebar" aria-label="Accord">
+        <div class="brand">
+          <Rings size={28} />
+          Accord
+        </div>
+        <A href="/search" class="search-button">
+          <Icon name="search" size={14} />
+          Search
+        </A>
+        <div class="nav">
+          <For each={VIEWS.filter((v) => v.inNav)}>
+            {(v) => (
+              <A href={v.path} end>
+                <Icon name={v.icon} />
+                {v.label}
+              </A>
+            )}
+          </For>
+        </div>
+        <div class="sources">
+          <span class="eyebrow">Sources</span>
+          <div class="source" data-on={spotifyOn() || undefined}>
+            <span class="source-dot" />
+            Spotify
+            <SpotifyState />
+          </div>
+          <div class="source">
+            <span class="source-dot" />
+            Apple Music
+            <span class="source-state">coming later</span>
+          </div>
+        </div>
       </nav>
       <main>
         <For each={VIEWS}>
@@ -31,6 +79,7 @@ function Layout(_: ParentProps) {
           )}
         </For>
       </main>
+      <PlayerBar />
     </div>
   );
 }

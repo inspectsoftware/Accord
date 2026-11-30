@@ -18,9 +18,10 @@ test("cold start shows the library in under a second", async ({ app }) => {
   expect(coldStartMs).toBeLessThan(1000);
 });
 
-test("search answers within a frame on 50k tracks", async ({ app }) => {
+test("search answers within a frame on 50k tracks once startup has finished", async ({ app }) => {
   const { page } = app;
   await page.locator(".track").first().waitFor();
+  await app.playerBooted();
   await page.goto(page.url().replace(/#.*$/, "") + "#/search");
   const input = page.getByLabel("Search your library");
   await input.waitFor();
@@ -60,7 +61,7 @@ test("search answers within a frame on 50k tracks", async ({ app }) => {
 test("library scrolls at 60 fps", async ({ app }) => {
   const { page } = app;
   await page.locator(".track").first().waitFor();
-  const deltas = await page.locator(".view:not([hidden]) .tracklist").evaluate(async (el) => {
+  const deltas = await page.locator(".view:not([hidden]) .tracklist-scroll").evaluate(async (el) => {
     const out: number[] = [];
     let last = performance.now();
     const end = last + 5000;

@@ -7,3 +7,5 @@ perf/*.csv
 test-results
 playwright-report
 test-results-cache
+.probe
+dist-installer

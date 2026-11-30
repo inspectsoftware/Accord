@@ -8,6 +8,15 @@
     "allow-ui-ready",
     "allow-library-snapshot",
     "allow-view-ids",
-    "allow-search"
+    "allow-search",
+    "allow-account-status",
+    "allow-spotify-login",
+    "allow-spotify-logout",
+    "allow-dev-probe",
+    "allow-set-free-mode",
+    "allow-open-in-spotify",
+    "allow-open-spotify-app",
+    "allow-desktop-now-playing",
+    "allow-desktop-media-control"
   ]
 }

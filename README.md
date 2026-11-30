@@ -38,6 +38,17 @@ pnpm e2e
 
 Use a synthetic library in the app: `cargo run --release --example seed -- <path.db> 50000`, then start Accord with `ACCORD_DB=<path.db>`.
 
+## Windows installer
+
+Needs [Inno Setup](https://jrsoftware.org/isinfo.php) 6.3 or newer. Build the app with your Client ID set, then compile the script; the installer lands in `dist-installer/`:
+
+```powershell
+pnpm tauri build --no-bundle
+& "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe" installer\accord.iss
+```
+
+The installer is per-user (no admin prompt), adds Start menu and optional desktop shortcuts, and points to Microsoft's WebView2 download if the runtime is missing.
+
 ## Spotify setup (once)
 
 1. At https://developer.spotify.com/dashboard, signed in with a Premium account, create an app named `Accord`.

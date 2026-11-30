@@ -1,6 +1,9 @@
 pub mod commands;
 pub mod db;
+pub mod desktop_media;
+mod open_uri;
 pub mod search;
+pub mod spotify;
 pub mod synthetic;
 mod windows;
 
@@ -12,11 +15,22 @@ use tauri::{Manager, WindowEvent};
 pub static START: OnceLock<Instant> = OnceLock::new();
 
 fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
-    tauri_specta::Builder::<tauri::Wry>::new().commands(tauri_specta::collect_commands![
+    tauri_specta::Builder::<tauri::Wry>::new()
+        .events(tauri_specta::collect_events![desktop_media::DesktopNowPlaying, commands::AccountChanged])
+        .commands(tauri_specta::collect_commands![
         commands::ui_ready,
         commands::library_snapshot,
         commands::view_ids,
         commands::search,
+        commands::account_status,
+        commands::spotify_login,
+        commands::spotify_logout,
+        commands::set_free_mode,
+        commands::open_in_spotify,
+        commands::open_spotify_app,
+        commands::desktop_now_playing,
+        commands::desktop_media_control,
+        commands::dev_probe,
         commands::player_token,
         commands::player_report,
     ])
@@ -46,11 +60,14 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_log::Builder::new().level(log::LevelFilter::Info).build())
+        .plugin(tauri_plugin_opener::init())
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app);
             let db = db::Db::open(&db_path(app)?)?;
             app.manage(Arc::new(db));
+            app.manage(commands::SpotifyState(spotify::connect(spotify::http_client()?).map_err(|e| e.to_string())?));
+            app.manage(desktop_media::DesktopMedia::start(app.handle().clone(), false));
             windows::build_main(app.handle())?;
             Ok(())
         })

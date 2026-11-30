@@ -31,6 +31,22 @@ pub fn ensure_player(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+pub fn close_player(app: &AppHandle) {
+    if let Some(player) = app.get_webview_window("player")
+        && let Err(e) = player.destroy()
+    {
+        log::warn!("closing the player window failed: {e}");
+    }
+}
+
+pub fn reload_player(app: &AppHandle) {
+    if let Some(player) = app.get_webview_window("player")
+        && let Err(e) = player.reload()
+    {
+        log::warn!("player reload failed: {e}");
+    }
+}
+
 fn is_player_page(url: &Url) -> bool {
     let origin_ok = (url.scheme() == "https" && url.host_str() == Some("tauri.localhost"))
         || (cfg!(debug_assertions) && url.scheme() == "http" && url.host_str() == Some("localhost") && url.port() == Some(1420));

@@ -2,6 +2,7 @@
 
 import { invoke as __TAURI_INVOKE } from "@tauri-apps/api/core";
 import type { InvokeOptions } from "@tauri-apps/api/core";
+import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
@@ -9,17 +10,86 @@ export const commands = {
 	librarySnapshot: (options?: InvokeOptions) => __TAURI_INVOKE<Snapshot>("library_snapshot", undefined, options),
 	viewIds: (view: ViewKey, options?: InvokeOptions) => __TAURI_INVOKE<number[]>("view_ids", { view }, options),
 	search: (q: string, seq: number, options?: InvokeOptions) => __TAURI_INVOKE<SearchResult>("search", { q, seq }, options),
+	accountStatus: (options?: InvokeOptions) => __TAURI_INVOKE<AccountStatus_Serialize>("account_status", undefined, options),
+	spotifyLogin: (options?: InvokeOptions) => __TAURI_INVOKE<AccountStatus_Serialize>("spotify_login", undefined, options),
+	spotifyLogout: (options?: InvokeOptions) => __TAURI_INVOKE<null>("spotify_logout", undefined, options),
+	setFreeMode: (enabled: boolean | null, options?: InvokeOptions) => __TAURI_INVOKE<AccountStatus_Serialize>("set_free_mode", { enabled }, options),
+	openInSpotify: (trackId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_in_spotify", { trackId }, options),
+	openSpotifyApp: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_spotify_app", undefined, options),
+	desktopNowPlaying: (options?: InvokeOptions) => __TAURI_INVOKE<DesktopTrack | null>("desktop_now_playing", undefined, options),
+	desktopMediaControl: (action: MediaAction, options?: InvokeOptions) => __TAURI_INVOKE<null>("desktop_media_control", { action }, options),
+	devProbe: (options?: InvokeOptions) => __TAURI_INVOKE<ProbeRow[]>("dev_probe", undefined, options),
 	playerToken: (options?: InvokeOptions) => __TAURI_INVOKE<string>("player_token", undefined, options),
 	playerReport: (report: PlayerReport, options?: InvokeOptions) => __TAURI_INVOKE<void>("player_report", { report }, options),
 };
 
+/** Events */
+export const events = {
+	accountChanged: makeEvent<AccountChanged, AccountChanged>("account-changed"),
+	desktopNowPlaying: makeEvent<DesktopNowPlaying_Serialize, DesktopNowPlaying_Deserialize>("desktop-now-playing"),
+};
+
 /* Types */
+export type AccountChanged = null;
+
+export type AccountStatus = AccountStatus_Serialize | AccountStatus_Deserialize;
+
+export type AccountStatus_Deserialize = {
+	configured: boolean,
+	logged_in: boolean,
+	display_name?: string | null,
+	relogin_due: boolean,
+	product?: string | null,
+	free_mode: boolean,
+	free_mode_manual?: boolean | null,
+	api_problem?: string | null,
+};
+
+export type AccountStatus_Serialize = {
+	configured: boolean,
+	logged_in: boolean,
+	display_name: string | null,
+	relogin_due: boolean,
+	product: string | null,
+	free_mode: boolean,
+	free_mode_manual: boolean | null,
+	api_problem: string | null,
+};
+
+export type DesktopNowPlaying = DesktopNowPlaying_Serialize | DesktopNowPlaying_Deserialize;
+
+export type DesktopNowPlaying_Deserialize = DesktopTrack | null;
+
+export type DesktopNowPlaying_Serialize = DesktopTrack | null;
+
+export type DesktopTrack = {
+	title: string,
+	artist: string,
+	album: string,
+	playing: boolean,
+	position_ms: number,
+	duration_ms: number,
+	updated_at_ms: number | null,
+	can_previous: boolean,
+	can_next: boolean,
+	can_play_pause: boolean,
+};
+
+export type MediaAction = "TogglePlayPause" | "Next" | "Previous";
+
 export type PlayerReport = { Booted: {
 	secure_context: boolean,
 	widevine: boolean,
 	playready: boolean,
 	musickit_drm: boolean,
 } };
+
+export type ProbeRow = {
+	call: string,
+	expected: string,
+	status: number,
+	note: string,
+};
 
 export type SearchResult = {
 	seq: number,
@@ -33,6 +103,33 @@ export type Snapshot = {
 	albums: string[],
 	durations: number[],
 	liked: boolean[],
+	services: number[],
 };
 
 export type ViewKey = "Liked";
+
+/* Tauri Specta runtime */
+type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;
+
+type EventEmitTo<T> = [T] extends [null] ? (target: __TAURI_EVENT.EventTarget | string) => Promise<void> : (target: __TAURI_EVENT.EventTarget | string, payload: T) => Promise<void>;
+
+function makeEvent<TListen, TEmit = TListen>(name: string, serialize?: (payload: TEmit) => unknown, deserialize?: (payload: any) => TListen) {
+    const mapEvent = (cb: __TAURI_EVENT.EventCallback<TListen>) => (event: __TAURI_EVENT.Event<any>) => cb({ ...event, payload: deserialize ? deserialize(event.payload) : event.payload });
+    const mapPayload = (payload: TEmit) => serialize ? serialize(payload) : payload;
+
+    const base = {
+        listen: (cb: __TAURI_EVENT.EventCallback<TListen>) => __TAURI_EVENT.listen(name, mapEvent(cb)),
+        once: (cb: __TAURI_EVENT.EventCallback<TListen>) => __TAURI_EVENT.once(name, mapEvent(cb)),
+        emit: ((payload: TEmit) => __TAURI_EVENT.emit(name, mapPayload(payload)) as unknown) as EventEmit<TEmit>,
+        emitTo: ((to: __TAURI_EVENT.EventTarget | string, payload: TEmit) => __TAURI_EVENT.emitTo(to, name, mapPayload(payload)) as unknown) as EventEmitTo<TEmit>
+    };
+
+    const fn = (target: import("@tauri-apps/api/webview").Webview | import("@tauri-apps/api/window").Window) => ({
+        listen: (cb: __TAURI_EVENT.EventCallback<TListen>) => target.listen(name, mapEvent(cb)),
+        once: (cb: __TAURI_EVENT.EventCallback<TListen>) => target.once(name, mapEvent(cb)),
+        emit: ((payload: TEmit) => target.emit(name, mapPayload(payload)) as unknown) as EventEmit<TEmit>,
+        emitTo: ((to: __TAURI_EVENT.EventTarget | string, payload: TEmit) => target.emitTo(to, name, mapPayload(payload)) as unknown) as EventEmitTo<TEmit>
+    });
+
+    return Object.assign(fn, base);
+}

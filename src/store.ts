@@ -1,10 +1,15 @@
 import { createMemo, createSignal } from "solid-js";
-import { commands, type Snapshot } from "./bindings";
+import { commands, events, type AccountStatus_Serialize as AccountStatus, type DesktopTrack, type Snapshot } from "./bindings";
 
-const EMPTY: Snapshot = { ids: [], titles: [], artists: [], albums: [], durations: [], liked: [] };
+const EMPTY: Snapshot = { ids: [], titles: [], artists: [], albums: [], durations: [], liked: [], services: [] };
+
+export const SERVICE_SPOTIFY = 1;
+export const SERVICE_APPLE_MUSIC = 2;
 
 export const [snapshot, setSnapshot] = createSignal<Snapshot>(EMPTY);
 export const [likedIds, setLikedIds] = createSignal<number[]>([]);
+export const [account, setAccount] = createSignal<AccountStatus>();
+export const [nowPlaying, setNowPlaying] = createSignal<DesktopTrack | null>(null);
 
 export function indexById(ids: number[]) {
   const index = new Map<number, number>();
@@ -21,6 +26,17 @@ export function toRows(ids: number[], index: Map<number, number>) {
   return rows;
 }
 
+export function filterByService(rows: number[], services: number[], service: number) {
+  return service === 0 ? rows : rows.filter((row) => (services[row] & service) !== 0);
+}
+
+export function serviceTags(mask: number) {
+  const tags: string[] = [];
+  if (mask & SERVICE_SPOTIFY) tags.push("Spotify");
+  if (mask & SERVICE_APPLE_MUSIC) tags.push("Apple");
+  return tags;
+}
+
 const rowIndex = createMemo(() => indexById(snapshot().ids));
 export const rowsFor = (ids: number[]) => toRows(ids, rowIndex());
 
@@ -28,6 +44,25 @@ export async function loadLibrary() {
   const [snap, liked] = await Promise.all([commands.librarySnapshot(), commands.viewIds("Liked")]);
   setSnapshot(snap);
   setLikedIds(liked);
+}
+
+export async function refreshAccount() {
+  setAccount(await commands.accountStatus());
+}
+
+export async function watchAccount() {
+  await events.accountChanged.listen(() => refreshAccount());
+}
+
+export async function watchDesktopMedia() {
+  await events.desktopNowPlaying.listen((e) => setNowPlaying(e.payload));
+  setNowPlaying(await commands.desktopNowPlaying());
+}
+
+export function livePosition(track: DesktopTrack, nowMs: number) {
+  const updatedAt = track.updated_at_ms ?? 0;
+  if (!track.playing || updatedAt <= 0) return track.position_ms;
+  return Math.min(track.duration_ms, track.position_ms + Math.max(0, nowMs - updatedAt));
 }
 
 export function latestOnly<T extends { seq: number }>() {

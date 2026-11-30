@@ -30,7 +30,22 @@ async function mainPage(browser: Browser, deadline: number): Promise<Page> {
   }
 }
 
-export const test = base.extend<{ app: { page: Page; launchedAt: number } }>({
+async function playerBooted(browser: Browser, deadline: number) {
+  for (;;) {
+    const player = browser
+      .contexts()
+      .flatMap((c) => c.pages())
+      .find((p) => p.url().includes("player.html"));
+    if (player) {
+      await player.waitForLoadState("load");
+      return;
+    }
+    if (Date.now() > deadline) throw new Error("player window never appeared");
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+
+export const test = base.extend<{ app: { page: Page; launchedAt: number; playerBooted: () => Promise<void> } }>({
   app: async ({}, use) => {
     const userData = mkdtempSync(join(tmpdir(), "accord-webview2-"));
     const launchedAt = Date.now();
@@ -46,7 +61,11 @@ export const test = base.extend<{ app: { page: Page; launchedAt: number } }>({
     const deadline = Date.now() + 20_000;
     const browser = await connect(deadline);
     try {
-      await use({ page: await mainPage(browser, deadline), launchedAt });
+      await use({
+        page: await mainPage(browser, deadline),
+        launchedAt,
+        playerBooted: () => playerBooted(browser, deadline),
+      });
     } finally {
       await browser.close().catch(() => {});
       execFileSync("taskkill", ["/T", "/F", "/PID", String(proc.pid)], { stdio: "ignore" });

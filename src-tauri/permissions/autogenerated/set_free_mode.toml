@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-free-mode"
+description = "Enables the set_free_mode command without any pre-configured scope."
+commands.allow = ["set_free_mode"]
+
+[[permission]]
+identifier = "deny-set-free-mode"
+description = "Denies the set_free_mode command without any pre-configured scope."
+commands.deny = ["set_free_mode"]

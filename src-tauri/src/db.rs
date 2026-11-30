@@ -41,7 +41,11 @@ pub struct Snapshot {
     pub albums: Vec<String>,
     pub durations: Vec<u32>,
     pub liked: Vec<bool>,
+    pub services: Vec<u8>,
 }
+
+pub const SERVICE_SPOTIFY: u8 = 1;
+pub const SERVICE_APPLE_MUSIC: u8 = 2;
 
 fn open_conn(path: &Path) -> rusqlite::Result<Connection> {
     let conn = Connection::open(path)?;
@@ -137,11 +141,13 @@ pub fn save_to_library(tx: &Transaction, track_id: i64, service: &str, added_at:
 pub fn snapshot(conn: &Connection) -> rusqlite::Result<Snapshot> {
     let mut stmt = conn.prepare_cached(
         "SELECT t.id, t.title, t.artist_display, COALESCE(a.title, ''), t.duration_ms,
-                EXISTS (SELECT 1 FROM library l WHERE l.track_id = t.id)
+                EXISTS (SELECT 1 FROM library l WHERE l.track_id = t.id),
+                (SELECT COALESCE(SUM(DISTINCT CASE s.service WHEN 'spotify' THEN ?1 WHEN 'apple_music' THEN ?2 ELSE 0 END), 0)
+                 FROM track_sources s WHERE s.track_id = t.id)
          FROM tracks t LEFT JOIN albums a ON a.id = t.album_id ORDER BY t.id",
     )?;
     let mut s = Snapshot::default();
-    let mut rows = stmt.query([])?;
+    let mut rows = stmt.query([SERVICE_SPOTIFY, SERVICE_APPLE_MUSIC])?;
     while let Some(r) = rows.next()? {
         s.ids.push(r.get(0)?);
         s.titles.push(r.get(1)?);
@@ -149,6 +155,7 @@ pub fn snapshot(conn: &Connection) -> rusqlite::Result<Snapshot> {
         s.albums.push(r.get(3)?);
         s.durations.push(r.get(4)?);
         s.liked.push(r.get(5)?);
+        s.services.push(r.get(6)?);
     }
     Ok(s)
 }
@@ -157,6 +164,27 @@ pub fn liked_ids(conn: &Connection) -> rusqlite::Result<Vec<u32>> {
     conn.prepare_cached("SELECT track_id FROM library ORDER BY added_at DESC, track_id DESC")?
         .query_map([], |r| r.get(0))?
         .collect()
+}
+
+pub fn service_id(conn: &Connection, track_id: u32, service: &str) -> rusqlite::Result<Option<String>> {
+    conn.prepare_cached("SELECT service_id FROM track_sources WHERE track_id = ?1 AND service = ?2")?
+        .query_row(params![track_id, service], |r| r.get(0))
+        .optional()
+}
+
+pub fn kv_get(conn: &Connection, key: &str) -> rusqlite::Result<Option<String>> {
+    conn.prepare_cached("SELECT value FROM kv WHERE key = ?1")?.query_row([key], |r| r.get(0)).optional()
+}
+
+pub fn kv_set(tx: &Transaction, key: &str, value: &str) -> rusqlite::Result<()> {
+    tx.prepare_cached("INSERT INTO kv (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = excluded.value")?
+        .execute([key, value])?;
+    Ok(())
+}
+
+pub fn kv_delete_prefix(tx: &Transaction, prefix: &str) -> rusqlite::Result<()> {
+    tx.prepare_cached("DELETE FROM kv WHERE substr(key, 1, length(?1)) = ?1")?.execute([prefix])?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -259,6 +287,23 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn kv_roundtrip_and_prefix_delete() {
+        let (_d, db) = temp_db();
+        db.write(|tx| {
+            kv_set(tx, "spotify.a", "1")?;
+            kv_set(tx, "spotify.a", "2")?;
+            kv_set(tx, "spotify_b", "3")?;
+            kv_set(tx, "other", "4")
+        })
+        .unwrap();
+        assert_eq!(db.read(|c| kv_get(c, "spotify.a")).unwrap().as_deref(), Some("2"));
+        db.write(|tx| kv_delete_prefix(tx, "spotify.")).unwrap();
+        assert_eq!(db.read(|c| kv_get(c, "spotify.a")).unwrap(), None);
+        assert_eq!(db.read(|c| kv_get(c, "spotify_b")).unwrap().as_deref(), Some("3"));
+        assert_eq!(db.read(|c| kv_get(c, "other")).unwrap().as_deref(), Some("4"));
+    }
+
+    #[test]
     fn snapshot_and_liked_order() {
         let (_d, db) = temp_db();
         db.write(|tx| {
@@ -272,6 +317,10 @@ pub(crate) mod tests {
         let s = db.read(snapshot).unwrap();
         assert_eq!(s.ids, vec![1, 2, 3]);
         assert_eq!(s.liked, vec![true, true, false]);
+        assert_eq!(s.services, vec![SERVICE_SPOTIFY; 3]);
+        db.write(|tx| tx.execute("INSERT INTO track_sources (track_id, service, service_id) VALUES (1, 'apple_music', 'am1')", []))
+            .unwrap();
+        assert_eq!(db.read(snapshot).unwrap().services[0], SERVICE_SPOTIFY | SERVICE_APPLE_MUSIC);
         assert_eq!(s.albums[0], "Homogenic");
         assert_eq!(db.read(liked_ids).unwrap(), vec![2, 1]);
     }

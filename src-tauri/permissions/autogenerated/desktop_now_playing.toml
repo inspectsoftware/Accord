@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-desktop-now-playing"
+description = "Enables the desktop_now_playing command without any pre-configured scope."
+commands.allow = ["desktop_now_playing"]
+
+[[permission]]
+identifier = "deny-desktop-now-playing"
+description = "Denies the desktop_now_playing command without any pre-configured scope."
+commands.deny = ["desktop_now_playing"]
