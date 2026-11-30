@@ -1,0 +1,9 @@
+node_modules
+dist
+src-tauri/target
+src-tauri/gen
+*.p8
+perf/*.csv
+test-results
+playwright-report
+test-results-cache

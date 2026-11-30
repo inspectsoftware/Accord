@@ -1,0 +1,32 @@
+{
+  "name": "accord",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@solidjs/router": "1.0.3",
+    "@tanstack/solid-virtual": "3.13.58",
+    "@tauri-apps/api": "2.13.0",
+    "solid-js": "1.9.20"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@solidjs/testing-library": "0.8.10",
+    "@tauri-apps/cli": "2.13.0",
+    "@types/node": "^24.19.4",
+    "jsdom": "31.0.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.0",
+    "vite-plugin-solid": "2.11.17",
+    "vitest": "5.1.2"
+  }
+}

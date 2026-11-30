@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "allow-ui-ready",
+    "allow-library-snapshot",
+    "allow-view-ids",
+    "allow-search"
+  ]
+}

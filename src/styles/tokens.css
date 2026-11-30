@@ -1,0 +1,14 @@
+:root {
+  color-scheme: dark;
+  --bg: #111318;
+  --bg-raised: #181b22;
+  --bg-hover: #20242d;
+  --fg: #e7e9ee;
+  --fg-muted: #9097a6;
+  --accent: #8b9cff;
+  --border: #262a33;
+  --font: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-size: 13px;
+  --row-height: 32px;
+  --radius: 6px;
+}
