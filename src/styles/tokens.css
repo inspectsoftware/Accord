@@ -6,8 +6,8 @@
   --line: #22332d;
   --line-strong: #2e433c;
   --silver: #e3e8e6;
-  --silver-dim: #aab4b0;
-  --muted: #8a9692;
+  --silver-dim: #c5cdca;
+  --muted: #aab4b0;
   --signal: #eedc3a;
   --signal-halo: rgb(238 220 58 / 12%);
   --signal-halo-far: rgb(238 220 58 / 6%);
@@ -19,4 +19,11 @@
   --row-height: 44px;
   --radius: 6px;
   --radius-lg: 8px;
+  --radius-panel: 22px;
+  --glass: rgb(11 22 19 / 50%);
+  --glass-strong: rgb(11 22 19 / 66%);
+  --glass-fill: rgb(227 232 230 / 7%);
+  --glass-line: rgb(227 232 230 / 14%);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 14%);
+  --glass-shadow: 0 18px 40px rgb(0 0 0 / 35%);
 }

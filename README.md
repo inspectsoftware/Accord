@@ -56,14 +56,23 @@ The installer is per-user (no admin prompt), adds Start menu and optional deskto
 3. Under User Management, add your Spotify account email (up to 5 users in total).
 4. Run `setx ACCORD_SPOTIFY_CLIENT_ID <client id>`, open a new terminal and rebuild.
 
-## Apple Music setup
+## Apple Music
 
-Apple only lets apps use Apple Music with a MusicKit key, which needs a paid [Apple Developer Program](https://developer.apple.com/programs/enroll/) membership (USD 99/year). Your own Apple Music subscription is what lets you play full songs once Accord is connected.
+Users only need an Apple Music subscription: Settings → Apple Music → Connect Apple Music, then sign in with their Apple Account in Apple's own window. Accord syncs the library; double-click a song, or press its Apple tag, to play it.
 
-1. Enroll as an Individual and note your Team ID (Account → Membership).
+### For maintainers: Apple Music access in builds
+
+Apple Music needs a developer token that belongs to the app, signed with a MusicKit key from a paid [Apple Developer Program](https://developer.apple.com/programs/enroll/) membership (USD 99/year, one per project, not per user). A token lasts at most 182 days, so publish a build at least that often.
+
+1. Note your Team ID (Account → Membership).
 2. Certificates, Identifiers & Profiles → Identifiers → + → Media IDs: description `Accord`, enable MusicKit.
-3. Keys → +: enable Media Services, link it to that Media ID, download the `.p8` (only once) and note the Key ID.
-4. In Accord: Settings → Apple Music, enter the Team ID and Key ID and paste the contents of the `.p8`. Accord keeps it in Windows Credential Manager and signs its own developer tokens from it.
-5. Click Connect Apple Music and sign in with the Apple Account that has your subscription. Accord then syncs your library; double-click a song, or press its Apple tag, to play it.
+3. Keys → +: enable Media Services, link it to that Media ID, download the `.p8` (only once) and note the Key ID. Keep it outside the repository.
+4. Before each release build, mint a token and build with it:
 
-Never commit the `.p8`. Known Apple issue: MusicKit sign-in in Chrome and Edge on Windows can fail with `AUTHORIZATION_ERROR` after Allow (Apple feedback FB25267497); if it happens, Accord shows the error in Settings.
+```powershell
+$env:ACCORD_APPLE_DEVELOPER_TOKEN = cargo run --quiet --manifest-path src-tauri/Cargo.toml --example mint_apple_token -- <TEAM_ID> <KEY_ID> <path-to-AuthKey.p8>
+if (-not $env:ACCORD_APPLE_DEVELOPER_TOKEN) { throw 'minting the Apple Music token failed' }
+pnpm tauri build --no-bundle
+```
+
+Builds without a token show Apple Music as unavailable. Never commit the `.p8`. Known Apple issue: MusicKit sign-in in Chrome and Edge on Windows can fail with `AUTHORIZATION_ERROR` after Allow (Apple feedback FB25267497); if it happens, Accord shows the error in Settings.

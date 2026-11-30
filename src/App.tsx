@@ -2,7 +2,7 @@ import { For, Show, type Component, type ParentProps } from "solid-js";
 import { A, HashRouter, Route, useLocation } from "@solidjs/router";
 import { Icon, Rings, type IconName } from "./components/Icon";
 import { PlayerBar } from "./components/PlayerBar";
-import { account, apple } from "./store";
+import { account, apple, glassMode } from "./store";
 import { Library } from "./views/Library";
 import { Search } from "./views/Search";
 import { Settings } from "./views/Settings";
@@ -36,7 +36,8 @@ function Layout(_: ParentProps) {
   const location = useLocation();
   const spotifyOn = () => Boolean(account()?.logged_in);
   return (
-    <div class="app">
+    <div class="app" data-glass={glassMode()}>
+      <div class="backdrop" aria-hidden="true" />
       <nav class="sidebar" aria-label="Accord">
         <div class="brand">
           <Rings size={28} />
@@ -66,7 +67,16 @@ function Layout(_: ParentProps) {
           <div class="source" data-on={apple()?.connected || undefined}>
             <span class="source-dot" />
             Apple Music
-            <Show when={apple()?.connected} fallback={<A href="/settings" class="source-state">Set up</A>}>
+            <Show
+              when={apple()?.connected}
+              fallback={
+                <Show when={apple()?.available} fallback={<span class="source-state">unavailable</span>}>
+                  <A href="/settings" class="source-state">
+                    Connect
+                  </A>
+                </Show>
+              }
+            >
               <span class="source-state">{apple()?.syncing ? "syncing" : "connected"}</span>
             </Show>
           </div>

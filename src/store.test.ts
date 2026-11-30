@@ -8,6 +8,7 @@ import {
   indexById,
   latestOnly,
   livePosition,
+  parseGlassMode,
   playbackSource,
   serviceTags,
   toRows,
@@ -68,6 +69,13 @@ describe("store", () => {
     expect(doubleClickAction(both, false, true)).toBe("spotify");
     expect(doubleClickAction(SERVICE_SPOTIFY, true, false)).toBe(null);
     expect(doubleClickAction(SERVICE_APPLE_MUSIC, false, true)).toBe(null);
+  });
+
+  it("reads the glass preference, defaulting to the Windows setting", () => {
+    expect(parseGlassMode("on")).toBe("on");
+    expect(parseGlassMode("off")).toBe("off");
+    expect(parseGlassMode(null)).toBe("auto");
+    expect(parseGlassMode("sparkly")).toBe("auto");
   });
 
   it("formats durations", () => {

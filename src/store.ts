@@ -13,6 +13,20 @@ const EMPTY: Snapshot = { ids: [], titles: [], artists: [], albums: [], duration
 export const SERVICE_SPOTIFY = 1;
 export const SERVICE_APPLE_MUSIC = 2;
 
+export type GlassMode = "auto" | "on" | "off";
+const GLASS_KEY = "accord.glass";
+
+export function parseGlassMode(value: string | null): GlassMode {
+  return value === "on" || value === "off" ? value : "auto";
+}
+
+export const [glassMode, setGlassModeSignal] = createSignal<GlassMode>(parseGlassMode(localStorage.getItem(GLASS_KEY)));
+
+export function setGlassMode(mode: GlassMode) {
+  localStorage.setItem(GLASS_KEY, mode);
+  setGlassModeSignal(mode);
+}
+
 export const [snapshot, setSnapshot] = createSignal<Snapshot>(EMPTY);
 export const [likedIds, setLikedIds] = createSignal<number[]>([]);
 export const [account, setAccount] = createSignal<AccountStatus>();

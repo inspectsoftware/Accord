@@ -1,6 +1,6 @@
 import { createSignal, Show } from "solid-js";
 import { commands } from "../bindings";
-import { account, refreshAccount, setAccount } from "../store";
+import { account, glassMode, refreshAccount, setAccount, setGlassMode, type GlassMode } from "../store";
 import { AppleMusicSettings } from "./AppleMusicSettings";
 
 const PRODUCT_LABEL: Record<string, string> = { premium: "Premium", free: "Free", open: "Free" };
@@ -90,6 +90,24 @@ export function Settings() {
             {error()}
           </p>
         </Show>
+      </section>
+      <section class="panel" aria-labelledby="appearance-heading">
+        <h2 id="appearance-heading">Appearance</h2>
+        <fieldset class="choices">
+          <legend class="muted">Glass effects</legend>
+          {(
+            [
+              ["auto", "Follow Windows (Transparency effects)"],
+              ["on", "On"],
+              ["off", "Off: solid panels"],
+            ] as [GlassMode, string][]
+          ).map(([mode, label]) => (
+            <label>
+              <input type="radio" name="glass" checked={glassMode() === mode} onChange={() => setGlassMode(mode)} />
+              {label}
+            </label>
+          ))}
+        </fieldset>
       </section>
       <AppleMusicSettings />
       <section class="panel" aria-labelledby="free-heading">

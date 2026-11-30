@@ -66,7 +66,7 @@ pub(crate) async fn is_free_mode(db: &Arc<Db>) -> Res<bool> {
 
 pub(crate) fn apply_mode(app: &AppHandle, free: bool) -> Res<()> {
     app.state::<DesktopMedia>().set_active(free);
-    let apple_needs_player = app.state::<AppleState>().has_key();
+    let apple_needs_player = app.state::<AppleState>().available();
     if free && !apple_needs_player {
         windows::close_player(app);
         Ok(())

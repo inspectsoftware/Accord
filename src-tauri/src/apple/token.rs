@@ -48,6 +48,12 @@ pub fn developer_token(key: &SigningKey, config: &KeyConfig, issued_at: u64, lif
     format!("{signing_input}.{}", URL_SAFE_NO_PAD.encode(signature.to_bytes()))
 }
 
+pub fn expiry(token: &str) -> Option<u64> {
+    let payload = token.split('.').nth(1)?;
+    let claims: serde_json::Value = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(payload).ok()?).ok()?;
+    claims["exp"].as_u64()
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -94,6 +100,8 @@ pub(crate) mod tests {
         assert_eq!(claims["iat"], 1_800_000_000u64);
         assert_eq!(claims["exp"], 1_800_000_000u64 + MAX_LIFETIME_SECS);
         assert!(claims.get("origin").is_none());
+        assert_eq!(expiry(&token), Some(1_800_000_000 + MAX_LIFETIME_SECS));
+        assert_eq!(expiry("garbage"), None);
         let signature = Signature::from_slice(&URL_SAFE_NO_PAD.decode(parts[2]).unwrap()).unwrap();
         let verifying = VerifyingKey::from(&key);
         assert!(verifying.verify(format!("{}.{}", parts[0], parts[1]).as_bytes(), &signature).is_ok());

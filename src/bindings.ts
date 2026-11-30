@@ -19,9 +19,7 @@ export const commands = {
 	desktopNowPlaying: (options?: InvokeOptions) => __TAURI_INVOKE<PlayingTrack | null>("desktop_now_playing", undefined, options),
 	desktopMediaControl: (action: MediaAction, options?: InvokeOptions) => __TAURI_INVOKE<null>("desktop_media_control", { action }, options),
 	appleStatus: (options?: InvokeOptions) => __TAURI_INVOKE<AppleStatus_Serialize>("apple_status", undefined, options),
-	appleSaveKey: (teamId: string, keyId: string, privateKey: string, options?: InvokeOptions) => __TAURI_INVOKE<AppleStatus_Serialize>("apple_save_key", { teamId, keyId, privateKey }, options),
 	appleDisconnect: (options?: InvokeOptions) => __TAURI_INVOKE<AppleStatus_Serialize>("apple_disconnect", undefined, options),
-	appleForgetKey: (options?: InvokeOptions) => __TAURI_INVOKE<AppleStatus_Serialize>("apple_forget_key", undefined, options),
 	appleConnect: (options?: InvokeOptions) => __TAURI_INVOKE<null>("apple_connect", undefined, options),
 	appleSyncNow: (options?: InvokeOptions) => __TAURI_INVOKE<null>("apple_sync_now", undefined, options),
 	applePlay: (trackIds: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("apple_play", { trackIds }, options),
@@ -90,9 +88,8 @@ export type AppleNowPlaying_Serialize = PlayingTrack | null;
 export type AppleStatus = AppleStatus_Serialize | AppleStatus_Deserialize;
 
 export type AppleStatus_Deserialize = {
-	key_saved: boolean,
-	team_id?: string | null,
-	key_id?: string | null,
+	available: boolean,
+	access_expires_at?: number | null,
 	connected: boolean,
 	syncing: boolean,
 	track_count: number,
@@ -101,9 +98,8 @@ export type AppleStatus_Deserialize = {
 };
 
 export type AppleStatus_Serialize = {
-	key_saved: boolean,
-	team_id: string | null,
-	key_id: string | null,
+	available: boolean,
+	access_expires_at: number | null,
 	connected: boolean,
 	syncing: boolean,
 	track_count: number,

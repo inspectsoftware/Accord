@@ -1,6 +1,6 @@
 use super::sync::{self, SERVICE};
 use super::{AppleError, AppleMusic};
-use crate::commands::{AccountChanged, apply_mode, blocking, is_free_mode, read, unix_now};
+use crate::commands::{AccountChanged, blocking, read, unix_now};
 use crate::db::{self, Db};
 use crate::desktop_media::{MediaAction, PlayingTrack};
 use crate::windows;
@@ -36,8 +36,8 @@ impl AppleState {
         }
     }
 
-    pub fn has_key(&self) -> bool {
-        matches!(self.client.key_config(), Ok(Some(_)))
+    pub fn available(&self) -> bool {
+        self.client.available()
     }
 
     pub fn signing_in(&self) -> bool {
@@ -67,9 +67,8 @@ pub struct LibraryChanged;
 
 #[derive(Serialize, Type)]
 pub struct AppleStatus {
-    pub key_saved: bool,
-    pub team_id: Option<String>,
-    pub key_id: Option<String>,
+    pub available: bool,
+    pub access_expires_at: Option<f64>,
     pub connected: bool,
     pub syncing: bool,
     pub track_count: u32,
@@ -153,7 +152,7 @@ pub fn spawn_sync(app: &AppHandle) {
 
 pub async fn sync_if_stale(app: &AppHandle, db: &Arc<Db>) {
     let state = app.state::<AppleState>();
-    if !state.has_key() || !state.connected() {
+    if !state.available() || !state.connected() {
         return;
     }
     let last = read(db, |c| db::kv_get(c, KEY_LAST_SYNC)).await.ok().flatten().and_then(|v| v.parse::<u64>().ok());
@@ -214,8 +213,8 @@ pub async fn report_problem(app: &AppHandle, db: &Arc<Db>, message: String) -> R
 #[tauri::command]
 #[specta::specta]
 pub async fn apple_status(db: State<'_, Arc<Db>>, apple: State<'_, AppleState>) -> Res<AppleStatus> {
-    let config = apple.client.key_config().map_err(err)?;
-    let connected = config.is_some() && apple.client.user_token().map_err(err)?.is_some();
+    let available = apple.available();
+    let connected = available && apple.connected();
     let (count, last_sync, problem) = read(&db, |c| {
         Ok((
             c.query_row("SELECT count(*) FROM library WHERE service = ?1", [SERVICE], |r| r.get::<_, u32>(0))?,
@@ -225,33 +224,14 @@ pub async fn apple_status(db: State<'_, Arc<Db>>, apple: State<'_, AppleState>) 
     })
     .await?;
     Ok(AppleStatus {
-        key_saved: config.is_some(),
-        team_id: config.as_ref().map(|c| c.team_id.clone()),
-        key_id: config.map(|c| c.key_id),
+        available,
+        access_expires_at: apple.client.token_expires_at().map(|secs| secs as f64 * 1000.0),
         connected,
         syncing: apple.syncing.load(Ordering::SeqCst),
         track_count: count,
         last_sync: last_sync.and_then(|v| v.parse::<f64>().ok()).map(|secs| secs * 1000.0),
         problem,
     })
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn apple_save_key(
-    app: AppHandle,
-    db: State<'_, Arc<Db>>,
-    apple: State<'_, AppleState>,
-    team_id: String,
-    key_id: String,
-    private_key: String,
-) -> Res<AppleStatus> {
-    apple.client.save_key(&team_id, &key_id, &private_key).await.map_err(err)?;
-    set_problem(&db, None).await?;
-    apply_mode(&app, is_free_mode(&db).await?)?;
-    windows::reload_player(&app);
-    notify(&app);
-    apple_status(db, apple).await
 }
 
 async fn purge(db: &Arc<Db>) -> Res<()> {
@@ -278,24 +258,8 @@ pub async fn apple_disconnect(app: AppHandle, db: State<'_, Arc<Db>>, apple: Sta
 
 #[tauri::command]
 #[specta::specta]
-pub async fn apple_forget_key(app: AppHandle, db: State<'_, Arc<Db>>, apple: State<'_, AppleState>) -> Res<AppleStatus> {
-    stop_sign_in_and_sync(&app, &apple);
-    let _ = send(&app, PlayerCmd::AppleSignOut);
-    apple.client.forget().await.map_err(err)?;
-    purge(&db).await?;
-    apply_mode(&app, is_free_mode(&db).await?)?;
-    windows::reload_player(&app);
-    let _ = LibraryChanged.emit_to(&app, "main");
-    notify(&app);
-    apple_status(db, apple).await
-}
-
-#[tauri::command]
-#[specta::specta]
 pub async fn apple_connect(app: AppHandle, apple: State<'_, AppleState>) -> Res<()> {
-    if !apple.has_key() {
-        return Err(err(AppleError::NoKey));
-    }
+    apple.client.developer_token().map_err(err)?;
     apple.sign_in_requested.store(true, Ordering::SeqCst);
     windows::show_player_for_sign_in(&app).map_err(|e| e.to_string())?;
     let _ = send(&app, PlayerCmd::AppleSignIn);
@@ -353,10 +317,6 @@ pub async fn apple_control(app: AppHandle, action: MediaAction) -> Res<()> {
 #[tauri::command]
 #[specta::specta]
 pub async fn player_apple_boot(apple: State<'_, AppleState>) -> Res<AppleBoot> {
-    let developer_token = match apple.client.developer_token().await {
-        Ok(token) => Some(token),
-        Err(AppleError::NoKey) => None,
-        Err(e) => return Err(err(e)),
-    };
+    let developer_token = apple.client.developer_token().ok();
     Ok(AppleBoot { developer_token, sign_in_requested: apple.signing_in(), connected: apple.connected() })
 }
